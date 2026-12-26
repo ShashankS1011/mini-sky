@@ -64,15 +64,21 @@ class MockVoiceBoundary:
             raise TypeError("event must be a MockTranscriptEvent")
         if not event.is_final:
             return {
+                "mode": "offline_proposal_only",
                 "status": "blocked",
+                "reason": "interim_transcript_not_accepted",
+                "request_id": None,
+                "raw_text": event.text,
+                "proposal": None,
+                "provider_kind": "none",
+                "semantic_verified": False,
+                "scope_issued": False,
+                "execution_allowed": False,
+                "physical_verified": False,
+                "dispatch_count": 0,
+                "local_overhead_ms": 0.0,
                 "transcript_status": "interim_rejected",
                 "transcript_source": event.source,
-                "raw_text": event.text,
-                "context": context,
-                "proposal": None,
-                "execution_allowed": False,
-                "errors": ["interim_transcript_not_accepted"],
-                "trace": ["mock_voice:interim_rejected"],
             }
         result = dict(
             self._session.submit(

@@ -14,8 +14,8 @@ import statistics
 import time
 from collections.abc import Callable
 
-from .mock import MockDecisionProvider
-from .protocol import parse_decision, prompt_text
+from .mock import fixture_provider
+from .protocol import mock_output, parse_decision, prompt_text
 from .session import PreviewSession, standalone_stop
 from .voice import MockTranscriptEvent, MockVoiceBoundary
 
@@ -54,15 +54,17 @@ def benchmark_local_validation(iterations: int = 200) -> dict:
             f"iterations must be an int from 1 to {MAX_ITERATIONS}"
         )
 
-    provider = MockDecisionProvider("write_hola")
-    envelope = provider.propose(SAMPLE_TEXT, "empty")
+    provider = fixture_provider("write_hola")
+    envelope = mock_output(
+        "act", "notepad_write", {"text": "Hola", "select_all": True}
+    )
     boundary = MockVoiceBoundary(PreviewSession())
 
     def prompt_validation() -> object:
         return prompt_text(SAMPLE_TEXT), standalone_stop(SAMPLE_TEXT)
 
     def decision_validation() -> object:
-        return parse_decision(envelope, SAMPLE_TEXT)
+        return parse_decision(envelope, utterance=SAMPLE_TEXT)
 
     def mock_voice_preview() -> object:
         result = boundary.submit(

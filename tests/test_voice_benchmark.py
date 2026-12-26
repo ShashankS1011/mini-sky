@@ -3,7 +3,8 @@ import time
 import unittest
 
 from preview.benchmark import benchmark_local_validation
-from preview.mock import MockDecisionProvider
+from preview.mock import MockDecisionProvider, fixture_provider
+from preview.protocol import mock_output
 from preview.session import PreviewSession
 from preview.voice import MockTranscriptEvent, MockVoiceBoundary
 
@@ -19,8 +20,8 @@ class MockVoiceBoundaryTests(unittest.TestCase):
             provider=object(),
         )
         self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["reason"], "interim_transcript_not_accepted")
         self.assertEqual(result["transcript_status"], "interim_rejected")
-        self.assertEqual(result["errors"], ["interim_transcript_not_accepted"])
         self.assertFalse(result["execution_allowed"])
         self.assertIsNone(result["proposal"])
         self.assertFalse(self.session.busy)
@@ -29,7 +30,7 @@ class MockVoiceBoundaryTests(unittest.TestCase):
         literal = "  MINI SKY, escribí Hola  "
         result = self.boundary.submit(
             MockTranscriptEvent(literal, is_final=True),
-            provider=MockDecisionProvider("write_hola"),
+            provider=fixture_provider("write_hola"),
         )
         self.assertEqual(result["status"], "preview")
         self.assertEqual(result["transcript_status"], "final_accepted")
@@ -46,24 +47,31 @@ class MockVoiceBoundaryTests(unittest.TestCase):
         self.assertIsNone(result["proposal"])
         self.assertFalse(result["execution_allowed"])
 
-    def test_preset_cancel_wins_before_provider(self):
+    def test_preset_cancel_wins_before_provider_work(self):
         cancel = threading.Event()
         cancel.set()
         result = self.boundary.submit(
             MockTranscriptEvent("escribí Hola", is_final=True),
-            provider=object(),
+            provider=fixture_provider("write_hola"),
             cancel_event=cancel,
         )
         self.assertEqual(result["status"], "cancelled")
+        self.assertEqual(result["reason"], "local_stop")
         self.assertIsNone(result["proposal"])
 
     def test_stop_during_provider_discards_preview(self):
         outcome = {}
+        provider = MockDecisionProvider(
+            mock_output(
+                "act", "notepad_write", {"text": "Hola", "select_all": True}
+            ),
+            delay=0.3,
+        )
 
         def submit():
             outcome["result"] = self.boundary.submit(
                 MockTranscriptEvent("escribí Hola", is_final=True),
-                provider=MockDecisionProvider("write_hola", delay_seconds=0.3),
+                provider=provider,
             )
 
         worker = threading.Thread(target=submit)
@@ -72,7 +80,7 @@ class MockVoiceBoundaryTests(unittest.TestCase):
         while not self.session.busy and time.monotonic() < deadline:
             time.sleep(0.005)
         self.assertTrue(self.session.busy)
-        self.session.request_stop()
+        self.session.stop()
         worker.join(timeout=2)
         self.assertFalse(worker.is_alive())
         self.assertEqual(outcome["result"]["status"], "cancelled")

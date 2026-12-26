@@ -15,8 +15,8 @@ import time
 from collections.abc import Callable
 
 from .mock import MockDecisionProvider
-from .protocol import parse_decision, prompt_text, standalone_stop
-from .session import PreviewSession
+from .protocol import parse_decision, prompt_text
+from .session import PreviewSession, standalone_stop
 from .voice import MockTranscriptEvent, MockVoiceBoundary
 
 SAMPLE_TEXT = "MINI SKY, escribí Hola y seleccioná todo"
